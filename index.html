@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Database Bersama</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f5f3;
+      color: #1a1a18;
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem;
+    }
+
+    /* ── Top bar ── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 1.25rem;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; }
+    .app-title { font-size: 20px; font-weight: 600; color: #1a1a18; }
+    .record-count {
+      font-size: 12px;
+      color: #888780;
+      padding: 3px 10px;
+      background: #e8e8e4;
+      border-radius: 100px;
+      border: 0.5px solid #d3d1c7;
+    }
+    .sync-label {
+      font-size: 12px;
+      color: #3B6D11;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sync-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #3B6D11;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    .toolbar input[type="text"] {
+      flex: 1;
+      min-width: 160px;
+      border: 1px solid #d3d1c7;
+      background: #fff;
+      color: #1a1a18;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .toolbar input[type="text"]:focus { border-color: #888780; }
+    .filter-select {
+      min-width: 130px;
+      border: 1px solid #d3d1c7;
+      background: #fff;
+      color: #1a1a18;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 8px 16px;
+      border: 1px solid #d3d1c7;
+      background: transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      color: #1a1a18;
+      transition: background 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #e8e8e4; }
+    .btn:active { transform: scale(0.98); }
+    .btn.primary {
+      background: #1a1a18;
+      color: #fff;
+      border-color: #1a1a18;
+    }
+    .btn.primary:hover { opacity: 0.85; }
+    .btn.danger-btn { color: #A32D2D; border-color: #F09595; }
+    .btn.danger-btn:hover { background: #FCEBEB; }
+
+    /* ── Form Card ── */
+    .form-card {
+      background: #fff;
+      border: 1px solid #d3d1c7;
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+      animation: slideDown 0.2s ease;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .form-title { font-size: 15px; font-weight: 600; margin-bottom: 1rem; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group label { font-size: 12px; color: #888780; font-weight: 500; }
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      border: 1px solid #d3d1c7;
+      background: #fff;
+      color: #1a1a18;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus { border-color: #888780; }
+    .form-group textarea { min-height: 70px; resize: vertical; }
+    .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1rem; }
+
+    /* ── Table ── */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #d3d1c7;
+      border-radius: 12px;
+      background: #fff;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+    thead th {
+      text-align: left;
+      padding: 9px 12px;
+      background: #f5f5f3;
+      border-bottom: 1px solid #d3d1c7;
+      font-size: 11px;
+      font-weight: 600;
+      color: #888780;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    tbody tr { border-bottom: 0.5px solid #e8e8e4; transition: background 0.1s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #f9f9f7; }
+    tbody td {
+      padding: 10px 12px;
+      color: #1a1a18;
+      vertical-align: middle;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .id-cell { font-family: monospace; font-size: 11px; color: #b4b2a9; }
+
+    /* ── Status badges ── */
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 100px;
+      font-weight: 500;
+      display: inline-block;
+    }
+    .badge-aktif   { background: #EAF3DE; color: #3B6D11; }
+    .badge-pending { background: #FAEEDA; color: #854F0B; }
+    .badge-selesai { background: #e8e8e4; color: #5F5E5A; }
+    .badge-batal   { background: #FCEBEB; color: #A32D2D; }
+
+    /* ── Row action buttons ── */
+    .row-actions { display: flex; gap: 4px; }
+    .icon-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      border: 1px solid #d3d1c7;
+      background: transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      color: #5F5E5A;
+      transition: background 0.1s;
+    }
+    .icon-btn:hover { background: #e8e8e4; }
+    .icon-btn.del:hover { background: #FCEBEB; color: #A32D2D; border-color: #F09595; }
+
+    /* ── Empty / loading ── */
+    .empty {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: #b4b2a9;
+      font-size: 13px;
+    }
+    .loading-msg {
+      text-align: center;
+      padding: 2rem;
+      color: #888780;
+      font-size: 13px;
+    }
+
+    /* ── Confirm dialog ── */
+    .confirm-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    .confirm-box {
+      background: #fff;
+      border: 1px solid #d3d1c7;
+      border-radius: 12px;
+      padding: 1.5rem;
+      max-width: 320px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+    }
+    .confirm-box p { font-size: 14px; color: #1a1a18; margin-bottom: 1rem; }
+    .confirm-actions { display: flex; gap: 8px; justify-content: center; }
+
+    /* ── Responsive ── */
+    @media (max-width: 500px) {
+      .app-title { font-size: 17px; }
+      table { font-size: 12px; }
+      thead th, tbody td { padding: 8px 8px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="app-title">Database Bersama</span>
+      <span class="record-count" id="rcnt">0 data</span>
+    </div>
+    <div class="sync-label">
+      <span class="sync-dot"></span>
+      <span id="sync-status">Sinkronisasi aktif</span>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <input type="text" id="search"
+      placeholder="Cari nama, kategori, atau deskripsi..."
+      oninput="render()">
+    <select class="filter-select" id="filter-status" onchange="render()">
+      <option value="">Semua status</option>
+      <option value="Aktif">Aktif</option>
+      <option value="Pending">Pending</option>
+      <option value="Selesai">Selesai</option>
+      <option value="Batal">Batal</option>
+    </select>
+    <button class="btn primary" onclick="openForm()">+ Tambah Data</button>
+  </div>
+
+  <!-- Form area (inject/remove dynamically) -->
+  <div id="form-area"></div>
+
+  <!-- Table area -->
+  <div id="table-area">
+    <div class="loading-msg">Memuat data...</div>
+  </div>
+
+</div>
+
+<!-- Confirm delete dialog -->
+<div id="confirm-overlay" style="display:none" class="confirm-overlay">
+  <div class="confirm-box">
+    <p>Hapus data ini? Tindakan tidak bisa dibatalkan.</p>
+    <div class="confirm-actions">
+      <button class="btn" onclick="cancelDelete()">Batal</button>
+      <button class="btn danger-btn" onclick="doDelete()">Hapus</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ─────────────────────────────────────────
+     STORAGE
+     Ganti implementasi di bawah ini jika ingin
+     pakai backend sendiri (Firebase, Supabase, dll).
+     Saat ini pakai localStorage untuk versi standalone.
+  ───────────────────────────────────────── */
+  const STORAGE_KEY = 'shared-database-v1';
+
+  function storageGet() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    } catch { return []; }
+  }
+
+  function storageSet(data) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  /* ─────────────────────────────────────────
+     STATE
+  ───────────────────────────────────────── */
+  let records  = [];
+  let editingId = null;
+  let deleteId  = null;
+
+  /* ─────────────────────────────────────────
+     HELPERS
+  ───────────────────────────────────────── */
+  function genId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function fmt(ts) {
+    if (!ts) return '—';
+    return new Date(ts).toLocaleDateString('id-ID', {
+      day: '2-digit', month: 'short', year: 'numeric'
+    });
+  }
+
+  /* ─────────────────────────────────────────
+     LOAD & SAVE
+  ───────────────────────────────────────── */
+  function load() {
+    records = storageGet();
+    render();
+    document.getElementById('sync-status').textContent = 'Tersinkronisasi';
+  }
+
+  function save() {
+    storageSet(records);
+    const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('sync-status').textContent = 'Tersimpan ' + time;
+  }
+
+  /* ─────────────────────────────────────────
+     RENDER TABLE
+  ───────────────────────────────────────── */
+  function render() {
+    const q  = (document.getElementById('search').value || '').toLowerCase();
+    const sf = document.getElementById('filter-status').value;
+
+    const filtered = records.filter(r => {
+      const matchQ = !q
+        || (r.nama      || '').toLowerCase().includes(q)
+        || (r.kategori  || '').toLowerCase().includes(q)
+        || (r.deskripsi || '').toLowerCase().includes(q);
+      const matchS = !sf || r.status === sf;
+      return matchQ && matchS;
+    });
+
+    document.getElementById('rcnt').textContent = records.length + ' data';
+
+    const ta = document.getElementById('table-area');
+
+    if (!filtered.length) {
+      ta.innerHTML = `<div class="table-wrap">
+        <div class="empty">
+          ${records.length
+            ? 'Tidak ada data yang cocok dengan pencarian.'
+            : 'Belum ada data. Klik "+ Tambah Data" untuk mulai.'}
+        </div>
+      </div>`;
+      return;
+    }
+
+    ta.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:70px">ID</th>
+              <th style="width:22%">Nama</th>
+              <th style="width:16%">Kategori</th>
+              <th style="width:22%">Deskripsi</th>
+              <th style="width:85px">Status</th>
+              <th style="width:95px">Tanggal</th>
+              <th style="width:95px">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map(r => `
+              <tr>
+                <td class="id-cell">#${r.id.slice(-4)}</td>
+                <td title="${r.nama    || ''}">${r.nama    || '—'}</td>
+                <td title="${r.kategori|| ''}">${r.kategori|| '—'}</td>
+                <td title="${r.deskripsi||''}">${r.deskripsi||'—'}</td>
+                <td><span class="badge badge-${(r.status||'').toLowerCase()}">${r.status||'—'}</span></td>
+                <td>${fmt(r.ts)}</td>
+                <td>
+                  <div class="row-actions">
+                    <button class="icon-btn" onclick="openForm('${r.id}')">Edit</button>
+                    <button class="icon-btn del" onclick="confirmDelete('${r.id}')">Hapus</button>
+                  </div>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  /* ─────────────────────────────────────────
+     FORM (ADD / EDIT)
+  ───────────────────────────────────────── */
+  function openForm(id) {
+    editingId = id || null;
+    const rec = id ? (records.find(r => r.id === id) || {}) : {};
+
+    document.getElementById('form-area').innerHTML = `
+      <div class="form-card">
+        <div class="form-title">${id ? 'Edit Data' : 'Tambah Data Baru'}</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Nama *</label>
+            <input id="f-nama" type="text" value="${rec.nama || ''}" placeholder="Masukkan nama...">
+          </div>
+          <div class="form-group">
+            <label>Kategori</label>
+            <input id="f-kat" type="text" value="${rec.kategori || ''}" placeholder="Contoh: Produk, Pelanggan...">
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select id="f-status">
+              <option value="Aktif"   ${(rec.status||'Aktif') === 'Aktif'   ? 'selected' : ''}>Aktif</option>
+              <option value="Pending" ${rec.status === 'Pending' ? 'selected' : ''}>Pending</option>
+              <option value="Selesai" ${rec.status === 'Selesai' ? 'selected' : ''}>Selesai</option>
+              <option value="Batal"   ${rec.status === 'Batal'   ? 'selected' : ''}>Batal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Nilai / Angka</label>
+            <input id="f-nilai" type="text" value="${rec.nilai || ''}" placeholder="Opsional...">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Deskripsi</label>
+          <textarea id="f-desc" placeholder="Keterangan tambahan...">${rec.deskripsi || ''}</textarea>
+        </div>
+        <div class="form-actions">
+          <button class="btn" onclick="closeForm()">Batal</button>
+          <button class="btn primary" onclick="saveForm()">Simpan</button>
+        </div>
+      </div>`;
+
+    document.getElementById('f-nama').focus();
+  }
+
+  function closeForm() {
+    editingId = null;
+    document.getElementById('form-area').innerHTML = '';
+  }
+
+  function saveForm() {
+    const nama = document.getElementById('f-nama').value.trim();
+    if (!nama) { alert('Nama wajib diisi!'); return; }
+
+    const existing = editingId ? records.find(r => r.id === editingId) : null;
+    const data = {
+      id:        editingId || genId(),
+      nama,
+      kategori:  document.getElementById('f-kat').value.trim(),
+      status:    document.getElementById('f-status').value,
+      nilai:     document.getElementById('f-nilai').value.trim(),
+      deskripsi: document.getElementById('f-desc').value.trim(),
+      ts:        existing ? existing.ts : Date.now()
+    };
+
+    if (editingId) {
+      const i = records.findIndex(r => r.id === editingId);
+      if (i > -1) records[i] = data;
+    } else {
+      records.unshift(data);   // newest at top
+    }
+
+    save();
+    closeForm();
+    render();
+  }
+
+  /* ─────────────────────────────────────────
+     DELETE
+  ───────────────────────────────────────── */
+  function confirmDelete(id) {
+    deleteId = id;
+    document.getElementById('confirm-overlay').style.display = 'flex';
+  }
+
+  function cancelDelete() {
+    deleteId = null;
+    document.getElementById('confirm-overlay').style.display = 'none';
+  }
+
+  function doDelete() {
+    records = records.filter(r => r.id !== deleteId);
+    save();
+    cancelDelete();
+    render();
+  }
+
+  /* ─────────────────────────────────────────
+     AUTO-SYNC (polling localStorage)
+     Untuk sinkronisasi antar tab di browser yang sama.
+     Untuk sinkronisasi antar perangkat berbeda,
+     ganti storageGet/storageSet dengan API backend.
+  ───────────────────────────────────────── */
+  let lastSnapshot = null;
+
+  function syncCheck() {
+    const remote    = storageGet();
+    const signature = JSON.stringify(remote);
+    if (signature !== lastSnapshot) {
+      lastSnapshot = signature;
+      records = remote;
+      render();
+      const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      document.getElementById('sync-status').textContent = 'Diperbarui ' + time;
+    }
+  }
+
+  /* ─────────────────────────────────────────
+     INIT
+  ───────────────────────────────────────── */
+  load();
+  lastSnapshot = JSON.stringify(records);
+  setInterval(syncCheck, 3000);   // cek perubahan setiap 3 detik
+</script>
+</body>
+</html>
